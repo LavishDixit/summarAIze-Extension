@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI Summarizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:wght@400;500&family=Noto+Sans:wght@400;500&family=Noto+Sans+Devanagari:wght@400;500&family=Noto+Sans+Gujarati:wght@400;500&family=Noto+Sans+Tamil:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+
+  <div class="bg-orb orb1"></div>
+  <div class="bg-orb orb2"></div>
+
+  <div class="container">
+
+    <!-- Header -->
+    <div class="header">
+      <div class="logo-row">
+        <div class="logo-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+            <path d="M2 17l10 5 10-5"/>
+            <path d="M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <h1>Summar<span class="accent">AI</span>ze</h1>
+        <button id="settingsBtn" class="settings-btn" title="Settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+      <p class="tagline">AI-powered summaries in seconds &nbsp;&middot;&nbsp; <kbd>Alt+S</kbd></p>
+    </div>
+
+    <!-- Selection banner (shown when right-click selected text) -->
+    <div id="selectionBanner" class="selection-banner hidden">
+      <span class="selection-icon">&#9986;</span>
+      <span class="selection-preview"></span>
+      <button id="clearSelectionBtn" class="clear-sel-btn" title="Back to full page">&#10005;</button>
+    </div>
+
+    <!-- Tab switcher -->
+    <div style="display:flex; gap:8px;">
+      <button id="tabSummarize" class="tab-btn tab-active">&#10022; Summarize</button>
+      <button id="tabHistory"   class="tab-btn">&#128218; History</button>
+    </div>
+
+    <!-- Settings panel -->
+    <div id="settingsPanel" class="settings-panel hidden">
+      <div class="settings-title">&#9881; Settings</div>
+
+      <div class="settings-row">
+        <label class="settings-label">Default mode</label>
+        <select id="defaultModeSelect" class="settings-select">
+          <option value="short">Quick Summary</option>
+          <option value="detailed">Detailed</option>
+          <option value="bullets">Bullets</option>
+          <option value="eli5">ELI5</option>
+          <option value="keyq">Q&amp;A</option>
+        </select>
+      </div>
+
+      <div class="settings-row">
+        <label class="settings-label">Response language</label>
+        <select id="langOverride" class="settings-select">
+          <option value="auto">&#127760; Auto (match page)</option>
+          <option value="en">English</option>
+          <optgroup label="&#127470;&#127475; Indian Languages">
+            <option value="hi">Hindi &mdash; &#2361;&#2367;&#2306;&#2342;&#2368;</option>
+            <option value="mr">Marathi &mdash; &#2350;&#2352;&#2366;&#2336;&#2368;</option>
+            <option value="gu">Gujarati &mdash; &#2711;&#2753;&#2716;&#2736;&#2750;&#2724;&#2752;</option>
+            <option value="kn">Kannada &mdash; &#3221;&#3240;&#3277;&#3240;&#3233;</option>
+            <option value="ta">Tamil &mdash; &#2980;&#2990;&#3007;&#2996;&#3021;</option>
+            <option value="te">Telugu &mdash; &#3108;&#3142;&#3122;&#3137;&#3095;&#3137;</option>
+            <option value="bn">Bengali &mdash; &#2476;&#2494;&#2434;&#2482;&#2494;</option>
+            <option value="pa">Punjabi &mdash; &#2602;&#2672;&#2588;&#2622;&#2604;&#2624;</option>
+            <option value="ml">Malayalam &mdash; &#3374;&#3378;&#3375;&#3390;&#3379;&#3330;</option>
+            <option value="or">Odia &mdash; &#2825;&#2853;&#2833;&#2878;&#2866;&#2878;</option>
+            <option value="as">Assamese &mdash; &#2437;&#2488;&#2478;&#2496;&#2479;&#2492;</option>
+            <option value="ur">Urdu &mdash; &#1575;&#1585;&#1583;&#1608;</option>
+            <option value="sa">Sanskrit &mdash; &#2360;&#2306;&#2360;&#2381;&#2325;&#2371;&#2340;&#2350;&#2381;</option>
+          </optgroup>
+          <optgroup label="&#127758; Global Languages">
+            <option value="es">Spanish</option>
+            <option value="fr">French</option>
+            <option value="de">German</option>
+            <option value="ar">Arabic</option>
+            <option value="zh">Chinese</option>
+            <option value="ja">Japanese</option>
+            <option value="pt">Portuguese</option>
+            <option value="ru">Russian</option>
+            <option value="ko">Korean</option>
+          </optgroup>
+        </select>
+      </div>
+
+      <button id="saveSettingsBtn" class="save-settings-btn">Save Settings</button>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div id="mainContent">
+
+      <div class="mode-grid">
+        <button class="mode-btn active" data-mode="short">
+          <span class="mode-icon">&#9889;</span>
+          <span class="mode-label">Quick</span>
+        </button>
+        <button class="mode-btn" data-mode="detailed">
+          <span class="mode-icon">&#128196;</span>
+          <span class="mode-label">Detailed</span>
+        </button>
+        <button class="mode-btn" data-mode="bullets">
+          <span class="mode-icon">&bull;&bull;&bull;</span>
+          <span class="mode-label">Bullets</span>
+        </button>
+        <button class="mode-btn" data-mode="eli5">
+          <span class="mode-icon">&#128102;</span>
+          <span class="mode-label">ELI5</span>
+        </button>
+        <button class="mode-btn" data-mode="keyq">
+          <span class="mode-icon">&#10067;</span>
+          <span class="mode-label">Q&amp;A</span>
+        </button>
+      </div>
+
+      <button id="summarizeBtn">
+        <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+        </svg>
+        Summarize This Page
+      </button>
+
+      <div id="loading" class="hidden">
+        <div class="loading-inner">
+          <div class="spinner"><div class="spinner-ring"></div></div>
+          <div class="loading-text-wrap">
+            <span id="loadingMsg">Reading page content&#8230;</span>
+            <div class="loading-dots"><span></span><span></span><span></span></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="pageInfo" class="page-info hidden">
+        <span id="pageTitle" class="page-title-text"></span>
+        <span id="wordCountBadge" class="word-badge"></span>
+      </div>
+
+      <div id="sourceBadgeWrap" class="source-badge-wrap hidden">
+        <span id="sourceBadge" class="source-badge"></span>
+      </div>
+
+      <div id="summaryCard" class="summary-card hidden">
+        <div class="summary-header">
+          <span class="summary-label" id="summaryModeLabel">Summary</span>
+          <div class="summary-actions">
+            <button id="copyBtn" class="copy-btn" title="Copy to clipboard">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              <span id="copyLabel">Copy</span>
+            </button>
+            <button id="exportBtn" class="export-btn" title="Export as .txt">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              Export
+            </button>
+          </div>
+        </div>
+        <div id="summary" class="summary-body"></div>
+      </div>
+
+      <div id="emptyState" class="empty-state">
+        <div class="empty-icon">&#10022;</div>
+        <p>Choose a mode above and hit<br><strong>Summarize This Page</strong><br>
+        <span style="font-size:11px;opacity:0.6;">or right-click any text &#8594; Summarize selection</span></p>
+      </div>
+
+      <div id="errorState" class="error-state hidden">
+        <span class="error-icon">&#9888;</span>
+        <span id="errorMsg">Something went wrong. Please try again.</span>
+      </div>
+
+    </div>
+
+    <!-- History panel -->
+    <div id="historyPanel" class="hidden"></div>
+
+    <div class="footer">
+      Powered by <span class="footer-brand">Groq &middot; Llama 3.3 &middot; Cloudflare Workers</span>
+    </div>
+
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
