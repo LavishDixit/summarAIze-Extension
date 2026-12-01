@@ -1,71 +1,58 @@
-/* ═══════════════════════════════════════════════════════
-   AI Webpage Summarizer — popup.js  v4.0
-   
-   NEW in v4:
-   ✅ 1. Multi-language support (responds in page language)
-   ✅ 2. Export as .txt file
-   ✅ 3. Summarize selected text (via right-click context menu)
-   ✅ 4. Source word count indicator ("Based on ~1,400 words")
-   ✅ 5. Keyboard shortcut Alt+S (set in manifest)
-   ✅ 6. Options/Settings page (default mode + language override)
-   ✅ 7. Graceful error messages for PDFs, login pages, etc.
-═══════════════════════════════════════════════════════ */
+/* ══════════════════════════════════════════════════════
+   popup.js — SummarAIze
+   Modes, streaming (buffered SSE), history, settings,
+   context-menu selection, export, multilingual output
+══════════════════════════════════════════════════════ */
 
-/* ── Element refs ────────────────────────────────────── */
-const summarizeBtn     = document.getElementById("summarizeBtn");
-const summaryCard      = document.getElementById("summaryCard");
-const summaryDiv       = document.getElementById("summary");
-const summaryModeLabel = document.getElementById("summaryModeLabel");
-const loadingDiv       = document.getElementById("loading");
-const loadingMsg       = document.getElementById("loadingMsg");
-const copyBtn          = document.getElementById("copyBtn");
-const copyLabel        = document.getElementById("copyLabel");
-const exportBtn        = document.getElementById("exportBtn");
-const emptyState       = document.getElementById("emptyState");
-const errorState       = document.getElementById("errorState");
-const errorMsg         = document.getElementById("errorMsg");
-const pageInfo         = document.getElementById("pageInfo");
-const pageTitle        = document.getElementById("pageTitle");
-const wordCountBadge   = document.getElementById("wordCountBadge");
-const sourceBadge      = document.getElementById("sourceBadge");
-const modeBtns         = document.querySelectorAll(".mode-btn");
-const settingsBtn      = document.getElementById("settingsBtn");
-const settingsPanel    = document.getElementById("settingsPanel");
-const defaultModeSelect= document.getElementById("defaultModeSelect");
-const langOverride     = document.getElementById("langOverride");
-const saveSettingsBtn  = document.getElementById("saveSettingsBtn");
-const selectionBanner  = document.getElementById("selectionBanner");
-const clearSelectionBtn= document.getElementById("clearSelectionBtn");
+const summarizeBtn      = document.getElementById("summarizeBtn");
+const summaryCard       = document.getElementById("summaryCard");
+const summaryDiv        = document.getElementById("summary");
+const summaryModeLabel  = document.getElementById("summaryModeLabel");
+const loadingDiv        = document.getElementById("loading");
+const loadingMsg        = document.getElementById("loadingMsg");
+const copyBtn           = document.getElementById("copyBtn");
+const copyLabel         = document.getElementById("copyLabel");
+const exportBtn         = document.getElementById("exportBtn");
+const emptyState        = document.getElementById("emptyState");
+const errorState        = document.getElementById("errorState");
+const errorMsg          = document.getElementById("errorMsg");
+const pageInfo          = document.getElementById("pageInfo");
+const pageTitle         = document.getElementById("pageTitle");
+const wordCountBadge    = document.getElementById("wordCountBadge");
+const sourceBadge       = document.getElementById("sourceBadge");
+const modeBtns          = document.querySelectorAll(".mode-btn");
+const settingsBtn       = document.getElementById("settingsBtn");
+const settingsPanel     = document.getElementById("settingsPanel");
+const defaultModeSelect = document.getElementById("defaultModeSelect");
+const langOverride      = document.getElementById("langOverride");
+const saveSettingsBtn   = document.getElementById("saveSettingsBtn");
+const selectionBanner   = document.getElementById("selectionBanner");
+const clearSelectionBtn = document.getElementById("clearSelectionBtn");
 
 /* ══════════════════════════════════════════════════════
    CONFIG — edit only these lines
 ══════════════════════════════════════════════════════ */
-
 const PROXY_URL = "https://summarizer-proxy.xavierlala112.workers.dev";
 
-
 /* ── Internal constants ──────────────────────────────── */
-const GROQ_URL      = "https://api.groq.com/openai/v1/chat/completions";
-const HISTORY_KEY   = "summary_history";
-const SETTINGS_KEY  = "user_settings";
-const MAX_HISTORY   = 10;
+const HISTORY_KEY  = "summary_history";
+const SETTINGS_KEY = "user_settings";
+const MAX_HISTORY  = 10;
 
-let currentMode     = "short";
-let currentTabUrl   = "";
-let pendingText     = null; // holds selected text if coming from context menu
-let lastWordCount   = 0;
-let lastTitle       = "";
-let lastFullText    = "";
+let currentMode   = "short";
+let currentTabUrl = "";
+let pendingText   = null; // holds selected text if coming from context menu
+let lastWordCount = 0;
+let lastTitle     = "";
+let lastFullText  = "";
 
 /* ══════════════════════════════════════════════════════
    INIT — load settings & check for pending selection
 ══════════════════════════════════════════════════════ */
 async function init() {
-  // Load saved settings
-  const result = await chrome.storage.local.get(SETTINGS_KEY);
+  const result   = await chrome.storage.local.get(SETTINGS_KEY);
   const settings = result[SETTINGS_KEY] || {};
 
-  // Apply default mode from settings
   if (settings.defaultMode) {
     currentMode = settings.defaultMode;
     modeBtns.forEach(b => {
@@ -73,29 +60,27 @@ async function init() {
     });
   }
 
-  // Populate settings panel
   if (defaultModeSelect) defaultModeSelect.value = settings.defaultMode || "short";
-  if (langOverride) langOverride.value = settings.langOverride || "auto";
+  if (langOverride)      langOverride.value      = settings.langOverride || "auto";
 
-  // Check if user right-clicked selected text → summarize that instead
+  // Right-clicked selected text → summarize that instead of the full page
   const selResult = await chrome.storage.local.get("pendingSelection");
   if (selResult.pendingSelection) {
     pendingText = selResult.pendingSelection;
     await chrome.storage.local.remove("pendingSelection");
 
-    // Show the selection banner
     if (selectionBanner) {
       selectionBanner.classList.remove("hidden");
       const preview = pendingText.text.substring(0, 60);
       selectionBanner.querySelector(".selection-preview").textContent =
-        `"${preview}${pendingText.text.length > 60 ? "…" : ""}"`;
+        `"${preview}${pendingText.text.length > 60 ? "\u2026" : ""}"`;
     }
   }
 }
 
 init();
 
-/* ── Clear selection (go back to full page mode) ─────── */
+/* ── Clear selection (back to full-page mode) ────────── */
 if (clearSelectionBtn) {
   clearSelectionBtn.addEventListener("click", () => {
     pendingText = null;
@@ -152,12 +137,11 @@ if (settingsBtn) {
 if (saveSettingsBtn) {
   saveSettingsBtn.addEventListener("click", async () => {
     const settings = {
-      defaultMode: defaultModeSelect?.value || "short",
+      defaultMode:  defaultModeSelect?.value || "short",
       langOverride: langOverride?.value || "auto"
     };
     await chrome.storage.local.set({ [SETTINGS_KEY]: settings });
 
-    // Apply immediately
     currentMode = settings.defaultMode;
     modeBtns.forEach(b => {
       b.classList.toggle("active", b.dataset.mode === currentMode);
@@ -180,6 +164,7 @@ let loadingInterval = null;
 function startLoadingMessages() {
   let i = 0;
   loadingMsg.textContent = LOADING_STEPS[0];
+  clearInterval(loadingInterval);
   loadingInterval = setInterval(() => {
     i = Math.min(i + 1, LOADING_STEPS.length - 1);
     loadingMsg.textContent = LOADING_STEPS[i];
@@ -201,20 +186,12 @@ function splitIntoChunks(text, chunkSize = 3500) {
     }
   }
   if (currentChunk.trim()) chunks.push(currentChunk.trim());
-  return chunks;
-}
-
-/* ── Detect page language ────────────────────────────── */
-function detectLanguage() {
-  return document.documentElement.lang ||
-         document.querySelector("html")?.getAttribute("lang") ||
-         navigator.language ||
-         "en";
+  return chunks.length ? chunks : [text.substring(0, chunkSize)];
 }
 
 /* ── Build language instruction ──────────────────────── */
 async function getLanguageInstruction() {
-  const result = await chrome.storage.local.get(SETTINGS_KEY);
+  const result   = await chrome.storage.local.get(SETTINGS_KEY);
   const settings = result[SETTINGS_KEY] || {};
   const override = settings.langOverride || "auto";
 
@@ -244,7 +221,6 @@ async function getLanguageInstruction() {
     return `IMPORTANT: You MUST respond in ${names[override] || override} language only.`;
   }
 
-  // Auto-detect: tell AI to match the page language
   return `IMPORTANT: Detect the language of the content and respond in that SAME language. If the content is in Hindi, respond in Hindi. If English, respond in English. Match the source language exactly.`;
 }
 
@@ -303,8 +279,8 @@ Answer here.`
 
   return {
     instruction: modeInstructions[mode],
-    label: modeLabels[mode],
-    content: `${titleLine}${text}`
+    label:       modeLabels[mode],
+    content:     `${titleLine}${text}`
   };
 }
 
@@ -340,6 +316,12 @@ function resetUI() {
   emptyState.classList.add("hidden");
 }
 
+function renderMarkdown(text) {
+  return (typeof marked !== "undefined")
+    ? marked.parse(text)
+    : escapeHtml(text).replace(/\n/g, "<br>");
+}
+
 /* ── Export as .txt ──────────────────────────────────── */
 if (exportBtn) {
   exportBtn.addEventListener("click", () => {
@@ -347,7 +329,7 @@ if (exportBtn) {
 
     const safeTitle = lastTitle.replace(/[^a-z0-9]/gi, "_").substring(0, 40);
     const filename  = `summary_${safeTitle || "page"}.txt`;
-    const content   = `SUMMARY — ${lastTitle}\n${"=".repeat(60)}\nMode: ${currentMode.toUpperCase()}\nDate: ${new Date().toLocaleString()}\nSource: ${currentTabUrl}\nWords read: ~${lastWordCount}\n${"=".repeat(60)}\n\n${lastFullText}`;
+    const content   = `SUMMARY \u2014 ${lastTitle}\n${"=".repeat(60)}\nMode: ${currentMode.toUpperCase()}\nDate: ${new Date().toLocaleString()}\nSource: ${currentTabUrl}\nWords read: ~${lastWordCount}\n${"=".repeat(60)}\n\n${lastFullText}`;
 
     const blob = new Blob([content], { type: "text/plain" });
     const url  = URL.createObjectURL(blob);
@@ -362,8 +344,8 @@ if (exportBtn) {
 /* ── History: save ───────────────────────────────────── */
 async function saveToHistory({ url, title, mode, summary, wordCount }) {
   try {
-    const result  = await chrome.storage.local.get(HISTORY_KEY);
-    const history = result[HISTORY_KEY] || [];
+    const result   = await chrome.storage.local.get(HISTORY_KEY);
+    const history  = result[HISTORY_KEY] || [];
     const filtered = history.filter(h => !(h.url === url && h.mode === mode));
     filtered.unshift({
       id: Date.now(), url,
@@ -371,7 +353,7 @@ async function saveToHistory({ url, title, mode, summary, wordCount }) {
       mode, summary, wordCount,
       savedAt: new Date().toLocaleString()
     });
-    if (filtered.length > MAX_HISTORY) filtered.pop();
+    while (filtered.length > MAX_HISTORY) filtered.pop();
     await chrome.storage.local.set({ [HISTORY_KEY]: filtered });
   } catch (e) { console.warn("Could not save history:", e); }
 }
@@ -432,9 +414,7 @@ async function renderHistory() {
       wordCountBadge.textContent   = item.wordCount ? `~${item.wordCount} words` : "from history";
       if (sourceBadge) sourceBadge.textContent = "from history";
       pageInfo.classList.remove("hidden");
-      summaryDiv.innerHTML = (typeof marked !== "undefined")
-        ? marked.parse(item.summary)
-        : item.summary.replace(/\n/g, "<br>");
+      summaryDiv.innerHTML = renderMarkdown(item.summary);
       summaryCard.classList.remove("hidden");
     });
   });
@@ -458,6 +438,46 @@ function escapeHtml(str) {
 }
 
 /* ══════════════════════════════════════════════════════
+   STREAMING — parse SSE safely (buffers partial lines)
+══════════════════════════════════════════════════════ */
+async function readStream(response, onToken) {
+  const reader  = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer    = "";
+  let finished  = false;
+
+  // Returns true when the [DONE] marker is hit
+  const handleLine = (rawLine) => {
+    const line = rawLine.trim();
+    if (!line.startsWith("data:")) return false;
+    const data = line.slice(5).trim();
+    if (data === "[DONE]") return true;
+    try {
+      const json  = JSON.parse(data);
+      const token = json.choices?.[0]?.delta?.content || "";
+      if (token) onToken(token);
+    } catch { /* ignore a malformed line */ }
+    return false;
+  };
+
+  while (!finished) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop(); // keep the incomplete last line for the next chunk
+
+    for (const line of lines) {
+      if (handleLine(line)) { finished = true; break; }
+    }
+  }
+
+  // Flush whatever is left in the buffer
+  if (!finished && buffer.trim()) handleLine(buffer);
+}
+
+/* ══════════════════════════════════════════════════════
    MAIN: Summarize button
 ══════════════════════════════════════════════════════ */
 summarizeBtn.addEventListener("click", async () => {
@@ -472,13 +492,13 @@ summarizeBtn.addEventListener("click", async () => {
 
     let text, title, wordCount;
 
-    /* ── A: Use right-click selected text if available ── */
     if (pendingText) {
+      /* A: right-click selected text */
       text      = pendingText.text;
       title     = pendingText.title;
       wordCount = text.split(/\s+/).filter(Boolean).length;
     } else {
-      /* ── B: Extract from full page ─────────────────── */
+      /* B: extract from the full page */
       let extracted;
       try {
         extracted = await chrome.tabs.sendMessage(tab.id, { action: "extractText" });
@@ -486,7 +506,6 @@ summarizeBtn.addEventListener("click", async () => {
         throw new Error("Could not read this page. Try refreshing and clicking again.");
       }
 
-      // Smart error message based on URL type
       const smartErr = getSmartErrorMessage(extracted?.text, currentTabUrl);
       if (smartErr) throw new Error(smartErr);
 
@@ -496,10 +515,10 @@ summarizeBtn.addEventListener("click", async () => {
     lastWordCount = wordCount;
     lastTitle     = title || tab.title || "Untitled";
 
-    /* Show page metadata */
+    /* Page metadata */
     const readingMins = Math.ceil(wordCount / 200);
-    pageTitle.textContent = lastTitle;
-    wordCountBadge.textContent = `${readingMins} min read \u00b7 summarized`;
+    pageTitle.textContent      = lastTitle;
+    wordCountBadge.textContent = `${readingMins} min read`;
     if (sourceBadge) {
       sourceBadge.textContent = `Based on ~${wordCount.toLocaleString()} words`;
     }
@@ -507,25 +526,17 @@ summarizeBtn.addEventListener("click", async () => {
 
     /* Build prompt */
     const chunks          = splitIntoChunks(text, 3500);
-    const textToSummarize = chunks[0];
+    const textToSummarize = chunks[0].substring(0, 12000);
     const { instruction, label, content } = buildPrompt(currentMode, title, textToSummarize);
     summaryModeLabel.textContent = label;
 
-    /* Get language instruction */
     const langInstruction = await getLanguageInstruction();
 
-    /* Choose URL + headers */
-    const fetchURL     = PROXY_URL;
-    const fetchHeaders = { "Content-Type": "application/json" };
-
-    const apiResponse = await fetch(fetchURL, {
+    /* Call the Cloudflare Worker proxy */
+    const apiResponse = await fetch(PROXY_URL, {
       method: "POST",
-      headers: fetchHeaders,
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
-        max_tokens: 1024,
-        temperature: 0.4,
-        stream: true,
         messages: [
           {
             role: "system",
@@ -544,11 +555,15 @@ ${langInstruction}`
     });
 
     if (!apiResponse.ok) {
-      const errData = await apiResponse.json();
-      throw new Error(errData?.error?.message || `API error ${apiResponse.status}`);
+      let message = `API error ${apiResponse.status}`;
+      try {
+        const errData = await apiResponse.json();
+        message = errData?.error?.message || message;
+      } catch { /* response was not JSON */ }
+      throw new Error(message);
     }
 
-    /* Stream tokens */
+    /* Prepare the summary card, then stream tokens into it */
     stopLoadingMessages();
     loadingDiv.classList.add("hidden");
     summaryDiv.innerHTML = "";
@@ -557,43 +572,26 @@ ${langInstruction}`
     copyBtn.classList.remove("copied");
 
     let fullText = "";
-    const reader  = apiResponse.body.getReader();
-    const decoder = new TextDecoder();
+    await readStream(apiResponse, (token) => {
+      fullText += token;
+      summaryDiv.innerHTML = renderMarkdown(fullText);
+      summaryDiv.scrollTop = summaryDiv.scrollHeight;
+    });
 
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const chunk = decoder.decode(value, { stream: true });
-      const lines = chunk.split("\n");
-      for (const line of lines) {
-        if (!line.startsWith("data: ")) continue;
-        const data = line.slice(6).trim();
-        if (data === "[DONE]") break;
-        try {
-          const json  = JSON.parse(data);
-          const token = json.choices?.[0]?.delta?.content || "";
-          if (!token) continue;
-          fullText += token;
-          summaryDiv.innerHTML = (typeof marked !== "undefined")
-            ? marked.parse(fullText)
-            : fullText.replace(/\n/g, "<br>");
-          summaryDiv.scrollTop = summaryDiv.scrollHeight;
-        } catch { /* skip malformed chunks */ }
-      }
+    if (!fullText.trim()) {
+      throw new Error("The model returned an empty response. Please try again.");
     }
 
     lastFullText = fullText;
 
     /* Save to history */
-    if (fullText.trim()) {
-      await saveToHistory({
-        url: currentTabUrl,
-        title: lastTitle,
-        mode: currentMode,
-        summary: fullText,
-        wordCount
-      });
-    }
+    await saveToHistory({
+      url: currentTabUrl,
+      title: lastTitle,
+      mode: currentMode,
+      summary: fullText,
+      wordCount
+    });
 
   } catch (err) {
     console.error("Summarizer error:", err);
