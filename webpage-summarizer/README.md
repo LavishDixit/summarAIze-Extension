@@ -25,6 +25,7 @@
 <p align="center">
   <img src="./assets/screenshot-hindi.png" alt="Hindi summary" width="360">
 </p>
+
 ---
 
 ## 🚀 What It Does
@@ -102,14 +103,14 @@ SummarAIze is a Chrome extension that uses **GPT-OSS 120B** (served by Groq) to 
 
 ### Step 1 — Clone the repo
 ```bash
-git clone https://github.com/LavishDixit/summaraize-extension.git
-cd summaraize-extension
+git clone https://github.com/LavishDixit/summarAIze-Extension.git
+cd summarAIze-Extension
 ```
 
 ### Step 2 — Set up the Cloudflare Worker proxy
 1. Go to [workers.cloudflare.com](https://workers.cloudflare.com) → Create Worker
 2. Name it `summarizer-proxy`
-3. Paste the code from `cloudflare-worker.js`
+3. Paste the code from `cloudflare_worker.js`
 4. Go to **Settings → Variables and Secrets → Add Secret**
 5. Name: `GROQ_API_KEY`, Value: your Groq key
 6. Deploy
@@ -134,7 +135,7 @@ Open any article, press `Alt+S` (or click the extension icon) and hit **Summariz
 ## 📁 Project Structure
 
 ```
-summaraize-extension/
+summarAIze-Extension/
 │
 ├── popup.html            # Extension popup UI
 ├── popup.js              # Main logic: modes, streaming, history, settings
@@ -142,7 +143,7 @@ summaraize-extension/
 ├── content.js            # Page text extraction (Readability + DOM fallback)
 ├── background.js         # Service worker: context menu handler
 ├── manifest.json         # Manifest V3 config
-├── cloudflare-worker.js  # Cloudflare Worker proxy
+├── cloudflare_worker.js  # Cloudflare Worker proxy
 │
 ├── libs/
 │   └── Readability.js    # Mozilla Readability
